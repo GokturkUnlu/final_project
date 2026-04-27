@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PuduBot WASD Controller</title>
+    <meta name="description" content="Control your PuduBot robot with WASD keyboard keys over WebSocket">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">
+                    <span class="logo-icon">🤖</span>
+                    <h1>PuduBot Controller</h1>
+                </div>
+                <span class="version-badge">v1.0</span>
+            </div>
+            <div class="header-right">
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span class="status-text" id="statusText">Disconnected</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- Connection Panel -->
+            <section class="panel connection-panel" id="connectionPanel">
+                <h2 class="panel-title">
+                    <span class="panel-icon">📡</span>
+                    Connection
+                </h2>
+                <div class="connection-form">
+                    <div class="input-group">
+                        <label for="robotIp">Robot IP Address</label>
+                        <div class="input-row">
+                            <span class="input-prefix">ws://</span>
+                            <input type="text" id="robotIp" placeholder="192.168.1.100" value="">
+                            <span class="input-suffix">:8765</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" id="btnConnect" onclick="toggleConnection()">
+                        <span class="btn-icon" id="btnConnectIcon">⚡</span>
+                        <span id="btnConnectText">Connect</span>
+                    </button>
+                </div>
+            </section>
+
+            <div class="control-grid">
+                <!-- WASD Control Panel -->
+                <section class="panel control-panel">
+                    <h2 class="panel-title">
+                        <span class="panel-icon">🎮</span>
+                        Movement Control
+                    </h2>
+                    <div class="wasd-container">
+                        <div class="wasd-grid">
+                            <div class="key-spacer"></div>
+                            <div class="key" id="key-w" data-key="w">
+                                <span class="key-letter">W</span>
+                                <span class="key-label">Forward</span>
+                                <div class="key-glow"></div>
+                            </div>
+                            <div class="key-spacer"></div>
+
+                            <div class="key" id="key-a" data-key="a">
+                                <span class="key-letter">A</span>
+                                <span class="key-label">Left</span>
+                                <div class="key-glow"></div>
+                            </div>
+                            <div class="key" id="key-s" data-key="s">
+                                <span class="key-letter">S</span>
+                                <span class="key-label">Back</span>
+                                <div class="key-glow"></div>
+                            </div>
+                            <div class="key" id="key-d" data-key="d">
+                                <span class="key-letter">D</span>
+                                <span class="key-label">Right</span>
+                                <div class="key-glow"></div>
+                            </div>
+                        </div>
+                        <div class="direction-indicator" id="directionIndicator">
+                            <div class="direction-arrow" id="directionArrow">
+                                <svg viewBox="0 0 80 80" id="directionSvg">
+                                    <circle cx="40" cy="40" r="38" fill="none" stroke="rgba(233,69,96,0.2)" stroke-width="2"/>
+                                    <circle cx="40" cy="40" r="6" fill="rgba(233,69,96,0.4)" id="centerDot"/>
+                                    <line x1="40" y1="40" x2="40" y2="40" stroke="#E94560" stroke-width="3" stroke-linecap="round" id="directionLine"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="control-hint">Press and hold WASD keys to move the robot</p>
+                    <button class="btn e-stop-btn" id="btnEStop" onclick="toggleEStop()">
+                        <span class="btn-icon">🛑</span>
+                        <span id="eStopText">EMERGENCY STOP</span>
+                    </button>
+                </section>
+
+                <!-- Map & Pose Panel -->
+                <section class="panel map-panel">
+                    <h2 class="panel-title">
+                        <span class="panel-icon">🗺️</span>
+                        Map & Local Pose
+                    </h2>
+                    
+                    <div class="pose-numerical">
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">X Coordinate</span>
+                            <span class="telemetry-value" id="poseX">0.00 <small>m</small></span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">Y Coordinate</span>
+                            <span class="telemetry-value" id="poseY">0.00 <small>m</small></span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">Rotation</span>
+                            <span class="telemetry-value" id="poseAngle">0.00 <small>°</small></span>
+                        </div>
+                    </div>
+
+                    <div class="map-container">
+                        <canvas id="mapCanvas" width="400" height="300"></canvas>
+                    </div>
+                </section>
+
+                <!-- Telemetry Panel -->
+                <section class="panel telemetry-panel">
+                    <h2 class="panel-title">
+                        <span class="panel-icon">📊</span>
+                        Telemetry
+                    </h2>
+
+                    <!-- Speed Control -->
+                    <div class="speed-control">
+                        <div class="speed-header">
+                            <span class="speed-label">Speed Multiplier</span>
+                            <span class="speed-value" id="speedValue">1.0x</span>
+                        </div>
+                        <input type="range" class="speed-slider" id="speedSlider"
+                               min="0.1" max="2.0" step="0.1" value="1.0"
+                               oninput="updateSpeed(this.value)">
+                        <div class="speed-marks">
+                            <span>0.1x</span>
+                            <span>1.0x</span>
+                            <span>2.0x</span>
+                        </div>
+                    </div>
+
+                    <!-- Current Velocity -->
+                    <div class="telemetry-grid">
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">Linear Velocity</span>
+                            <span class="telemetry-value" id="linearVel">0.00 <small>m/s</small></span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">Angular Velocity</span>
+                            <span class="telemetry-value" id="angularVel">0.00 <small>°/s</small></span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">Direction</span>
+                            <span class="telemetry-value" id="direction">— <small>stopped</small></span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="telemetry-label">Commands Sent</span>
+                            <span class="telemetry-value" id="cmdCount">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Command Log -->
+                    <div class="log-section">
+                        <div class="log-header">
+                            <span>Command Log</span>
+                            <button class="btn-small" onclick="clearLog()">Clear</button>
+                        </div>
+                        <div class="log-container" id="logContainer">
+                            <div class="log-entry log-info">Ready. Enter robot IP and connect.</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <span>PuduBot WASD Controller • Built with PuduOS Open SDK</span>
+            <span class="footer-keys">
+                <kbd>W</kbd> Forward
+                <kbd>A</kbd> Rotate Left
+                <kbd>S</kbd> Backward
+                <kbd>D</kbd> Rotate Right
+            </span>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

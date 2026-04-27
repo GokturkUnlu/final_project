@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="32dp"
+    android:background="#1A1A2E">
+
+    <!-- Title -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="🤖 PuduBot Control Relay"
+        android:textSize="28sp"
+        android:textColor="#E94560"
+        android:textStyle="bold"
+        android:layout_marginBottom="24dp" />
+
+    <!-- SDK Status -->
+    <TextView
+        android:id="@+id/tv_sdk_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="SDK: Initializing..."
+        android:textSize="18sp"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="8dp" />
+
+    <!-- Server Status -->
+    <TextView
+        android:id="@+id/tv_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Server: Stopped"
+        android:textSize="18sp"
+        android:textColor="#FFFFFF"
+        android:layout_marginBottom="8dp" />
+
+    <!-- IP Address -->
+    <TextView
+        android:id="@+id/tv_ip_address"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="IP: ---"
+        android:textSize="22sp"
+        android:textColor="#0F3460"
+        android:textStyle="bold"
+        android:background="#16213E"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="12dp"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Connected Clients -->
+    <TextView
+        android:id="@+id/tv_clients"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Connected Clients: 0"
+        android:textSize="16sp"
+        android:textColor="#AAAAAA"
+        android:layout_marginBottom="8dp" />
+
+    <!-- Last Command -->
+    <TextView
+        android:id="@+id/tv_last_command"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Last Command: ---"
+        android:textSize="16sp"
+        android:textColor="#AAAAAA"
+        android:layout_marginBottom="24dp" />
+
+    <!-- Start/Stop Button -->
+    <Button
+        android:id="@+id/btn_start_stop"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Start Server"
+        android:textSize="18sp"
+        android:paddingHorizontal="48dp"
+        android:paddingVertical="12dp"
+        android:backgroundTint="#E94560"
+        android:textColor="#FFFFFF" />
+
+    <!-- Instructions -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Open the PC web controller and enter this IP to connect.\nUse WASD keys on your PC keyboard to control the robot."
+        android:textSize="14sp"
+        android:textColor="#666666"
+        android:gravity="center" />
+
+</LinearLayout>
