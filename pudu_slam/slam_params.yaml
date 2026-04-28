@@ -74,6 +74,6 @@ slam_toolbox:
     debug_logging:            true    # set false once working to reduce spam
     throttle_scans:           1
     enable_interactive_mode:  true
-    transform_timeout:        0.2
+    transform_timeout:        0.5
     tf_buffer_duration:       30.0
     stack_size_to_use:        40000000
