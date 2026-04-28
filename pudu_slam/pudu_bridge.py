@@ -116,16 +116,21 @@ def bridge(adb_serial, remote_port, link_path, baud=230400):
     print(f"")
     print(f"Press Ctrl+C to stop.\n")
 
-    # Ensure the native C proxy is on the device
+    # Ensure the native C proxy is on the device.
+    # Use a port-specific remote name (e.g. pudu_serial_proxy_ttyACM1) so that
+    # two simultaneous bridges never overwrite each other's running executable —
+    # replacing a live binary on Android causes the running process to crash.
     script_dir = os.path.dirname(os.path.abspath(__file__))
     proxy_local = os.path.join(script_dir, "pudu_serial_proxy")
-    print(f"📦 Uploading native C proxy to robot...")
-    subprocess.run(["adb", "-s", adb_serial, "push", proxy_local, "/data/local/tmp/"], capture_output=True)
-    subprocess.run(["adb", "-s", adb_serial, "shell", "chmod +x /data/local/tmp/pudu_serial_proxy"], capture_output=True)
+    port_tag = os.path.basename(remote_port)          # e.g. "ttyACM1"
+    proxy_remote = f"/data/local/tmp/pudu_serial_proxy_{port_tag}"
+    print(f"📦 Uploading native C proxy as {proxy_remote} ...")
+    subprocess.run(["adb", "-s", adb_serial, "push", proxy_local, proxy_remote], capture_output=True)
+    subprocess.run(["adb", "-s", adb_serial, "shell", f"chmod +x {proxy_remote}"], capture_output=True)
 
     # Launch a single bidirectional adb shell running our native C proxy
     # This C proxy forces RAW mode, ignoring EOF/Int bytes seamlessly.
-    shell_cmd = f"/data/local/tmp/pudu_serial_proxy {remote_port} {baud}"
+    shell_cmd = f"{proxy_remote} {remote_port} {baud}"
     proc = subprocess.Popen(
         ["adb", "-s", adb_serial, "shell", shell_cmd],
         stdin=subprocess.PIPE,

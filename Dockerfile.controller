@@ -1,0 +1,11 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# PuduBot 2 — WASD Controller Container
+# Serves the browser-based driving UI as a static site via nginx.
+# Open http://localhost:8080 in your browser after docker compose up.
+# ──────────────────────────────────────────────────────────────────────────────
+FROM nginx:alpine
+
+# Copy the static controller files into the nginx web root
+COPY pudu_wasd_controller/ /usr/share/nginx/html/
+
+EXPOSE 80

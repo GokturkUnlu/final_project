@@ -30,16 +30,15 @@ slam_toolbox:
     max_laser_range:    10.0         # LD06 reliable range (metres)
 
     # ── Scan timing ────────────────────────────────────────────────────────────
-    minimum_time_interval: 0.5       # min seconds between processed scans
+    minimum_time_interval: 0.2       # Process scans up to 5 times a second if idle
 
     # ── Scan matching ─────────────────────────────────────────────────────────
     use_scan_matching:            true
     use_scan_barycenter:          true
-    # With a static odom→base_link TF the distance-based trigger never fires
-    # (robot always appears at 0,0,0). Use time-only gating via
-    # minimum_time_interval below instead.
-    minimum_travel_distance:      0.0
-    minimum_travel_heading:       0.0
+    # Now that we have real dynamic wheel/IMU odometry from Android,
+    # we trigger SLAM updates every 10cm of movement or 10 degrees of turn
+    minimum_travel_distance:      0.1
+    minimum_travel_heading:       0.174
     scan_buffer_size:             10
     scan_buffer_maximum_scan_distance: 10.0
     link_match_minimum_response_fine: 0.1

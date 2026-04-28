@@ -1,0 +1,29 @@
+# ── Git / VCS ────────────────────────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+
+# ── Editor / OS ───────────────────────────────────────────────────────────────
+.vscode
+.idea
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+
+# ── Android app — not needed in any Docker image ──────────────────────────────
+PuduControlRelay_inRobot
+
+# ── Virtual serial ports created at runtime by pudu_bridge.py ─────────────────
+pudu_slam/vttyACM1
+pudu_slam/vttyACM2
+
+# ── Saved maps volume (mounted at runtime, not baked in) ──────────────────────
+maps
+
+# ── Documentation (not needed inside containers) ──────────────────────────────
+PROJECT_SUMMARY.md
+README_DOCKER.md

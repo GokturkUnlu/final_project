@@ -45,6 +45,12 @@ local.properties
 *.aab
 
 # =========================
+# ADB Keys (private — never commit)
+# =========================
+adb_keys/adbkey
+adb_keys/adbkey.bak
+
+# =========================
 # Project Specific / Virtual Ports
 # =========================
 # Virtual TTYs created by pudu_bridge.py
