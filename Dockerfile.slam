@@ -1,0 +1,73 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# PuduBot 2 — SLAM Container
+# Base: osrf/ros:jazzy-desktop  (Ubuntu 24.04 + ROS 2 Jazzy + RViz2)
+#
+# What this image adds on top:
+#   • Pre-authorized ADB keys (adb_keys/adbkey + adbkey.pub) so the container
+#   • slam_toolbox          — async SLAM engine
+#   • android-tools-adb     — ADB client for Wi-Fi bridge to the robot
+#   • python3-serial        — pyserial for pudu_bridge.py
+#     authenticates with the robot without a manual "Allow debugging" prompt
+#   • Xvfb + x11vnc         — virtual display so RViz2 can render headlessly
+#   • novnc + websockify    — stream the virtual display to a browser (port 6080)
+# ──────────────────────────────────────────────────────────────────────────────
+FROM osrf/ros:jazzy-desktop
+
+# Avoid interactive prompts during apt
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        # SLAM
+        ros-jazzy-slam-toolbox \
+        # ADB (Wi-Fi connection to robot)
+        android-tools-adb \
+        # Python serial port library
+        python3-serial \
+        python3-websocket \
+        # Virtual display stack
+        xvfb \
+        x11vnc \
+        # noVNC web frontend + websocket proxy
+        novnc \
+        websockify \
+        # Utilities
+        net-tools \
+        iputils-ping \
+        dos2unix \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── ADB authentication keys ───────────────────────────────────────────────────
+# Copy the pre-authorized key pair into the ADB home directory.
+# The robot already has adbkey.pub in its authorized_keys, so the container
+# can connect over Wi-Fi without a manual "Allow USB debugging" prompt.
+RUN mkdir -p /root/.android
+COPY adb_keys/adbkey     /root/.android/adbkey
+COPY adb_keys/adbkey.pub /root/.android/adbkey.pub
+RUN chmod 600 /root/.android/adbkey \
+ && chmod 644 /root/.android/adbkey.pub
+
+# ── Copy project files ────────────────────────────────────────────────────────
+WORKDIR /app
+COPY pudu_slam/ /app/pudu_slam/
+
+# Fix Windows CRLF line-endings on all shell and Python scripts
+# (files cloned/edited on Windows have \r\n — bash and Python can fail on those)
+RUN find /app/pudu_slam -name "*.sh" -exec dos2unix {} + \
+ && find /app/pudu_slam -name "*.py" -exec dos2unix {} + \
+ && find /app/pudu_slam -name "*.yaml" -exec dos2unix {} + \
+ && chmod +x /app/pudu_slam/start_slam.sh \
+ && chmod +x /app/pudu_slam/pudu_serial_proxy
+
+# ── Entrypoint ────────────────────────────────────────────────────────────────
+COPY docker/entrypoint_slam.sh /entrypoint.sh
+RUN dos2unix /entrypoint.sh && chmod +x /entrypoint.sh
+
+# Create maps output directory (mounted as volume in docker-compose)
+RUN mkdir -p /app/maps
+
+# ── Ports ─────────────────────────────────────────────────────────────────────
+# 6080 → noVNC web interface (open http://localhost:6080/vnc.html in browser)
+# 5900 → raw VNC (optional, use with any VNC viewer)
+EXPOSE 6080 5900
+
+ENTRYPOINT ["/entrypoint.sh"]

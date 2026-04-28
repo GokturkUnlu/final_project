@@ -96,36 +96,22 @@ echo -e "      Waiting for proxy to stabilise on robot..."
 sleep 3
 
 # ── Step 2: ADB bridge — MCU (/dev/ttyACM2, STM32, 115200 baud) ──────────────
-echo -e "${CYAN}[2/7] Starting ADB bridge: /dev/ttyACM2 (MCU, 115200)...${NC}"
-python3 "$SCRIPT_DIR/pudu_bridge.py" /dev/ttyACM2 --baud 115200 &
-PIDS+=($!)
-
-echo -e "      Waiting for $VPORT2 ..."
-for i in $(seq 1 30); do
-    if [ -L "$VPORT2" ] || [ -e "$VPORT2" ]; then
-        echo -e "${GREEN}      ✓ MCU virtual port ready: $VPORT2${NC}"
-        break
-    fi
-    sleep 0.5
-    if [ "$i" -eq 30 ]; then
-        echo -e "${YELLOW}WARNING: MCU virtual port not ready — odometry will be absent.${NC}"
-        break
-    fi
-done
+# DISABLED: Bridging the MCU steals the port from the Pudu Android SDK.
+# If we take this port over ADB, the Android app loses control of the wheels
+# and the robot stops driving! We are keeping the Android WASD WebSocket server,
+# so we must leave /dev/ttyACM2 to the tablet. Odometry broadcast will be skipped.
+echo -e "${YELLOW}SKIP: Not bridging MCU (/dev/ttyACM2) so Android app keeps wheel control.${NC}"
+# python3 "$SCRIPT_DIR/pudu_bridge.py" /dev/ttyACM2 --baud 115200 &
+# PIDS+=($!)
+# ... omitted ...
 
 sleep 1  # let MCU bridge fully stabilise before publishers open the port
 
 # ── Step 3: Static TF publishers ──────────────────────────────────────────────
-# NOTE: Do NOT publish map→odom — slam_toolbox owns that transform dynamically.
-# odom→base_link static: acts as a fallback so slam_toolbox can start before
-# the robot moves. Once wheels turn, pudu_mcu_publisher broadcasts a dynamic
-# odom→base_link on /tf which takes precedence over this static one on /tf_static.
-echo -e "${CYAN}[3/7] Publishing static TF: odom→base_link (fallback), base_link→laser (z=0.15m), base_link→imu...${NC}"
+echo -e "${CYAN}[3/7] Publishing static TF: base_link→laser (z=0.15m), base_link→imu...${NC}"
 
-"$TF_STATIC_PUB" \
-    --frame-id odom --child-frame-id base_link \
-    --x 0.0 --y 0.0 --z 0.0 --roll 0 --pitch 0 --yaw 0 &
-PIDS+=($!)
+# We removed the static odom->base_link here because pudu_websocket_odom.py
+# now provides the highly accurate dynamic odometry from the robot!
 
 "$TF_STATIC_PUB" \
     --frame-id base_link --child-frame-id laser \
@@ -142,13 +128,17 @@ echo -e "${CYAN}[4/7] Starting LiDAR publisher (→ /scan)...${NC}"
 python3 "$SCRIPT_DIR/pudu_ld06_publisher.py" --port "$VPORT1" &
 PIDS+=($!)
 
-echo -e "${CYAN}[4/7] Starting MCU publisher (→ /pudu/odom, /pudu/imu + TF odom→base_link)...${NC}"
-python3 "$SCRIPT_DIR/pudu_mcu_publisher.py" --port "$VPORT2" &
-PIDS+=($!)
+# echo -e "${CYAN}[4/7] Starting MCU publisher (→ /pudu/odom, /pudu/imu + TF odom→base_link)...${NC}"
+# python3 "$SCRIPT_DIR/pudu_mcu_publisher.py" --port "$VPORT2" &
+# PIDS+=($!)
 
 # ── Step 5: Odometry relay ────────────────────────────────────────────────────
-echo -e "${CYAN}[5/7] Starting odom relay (/pudu/odom → /odom)...${NC}"
-python3 "$SCRIPT_DIR/pudu_odom_relay.py" &
+# echo -e "${CYAN}[5/7] Starting odom relay (/pudu/odom → /odom)...${NC}"
+# python3 "$SCRIPT_DIR/pudu_odom_relay.py" &
+# PIDS+=($!)
+
+echo -e "${CYAN}[5/7] Starting WebSocket Odom Relay (Android Pose → ROS TF)...${NC}"
+python3 "$SCRIPT_DIR/pudu_websocket_odom.py" &
 PIDS+=($!)
 
 sleep 2  # give sensor nodes time to start before SLAM

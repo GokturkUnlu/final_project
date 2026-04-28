@@ -1,0 +1,40 @@
+services:
+
+  # ── SLAM Stack ──────────────────────────────────────────────────────────────
+  # ROS 2 Jazzy + slam_toolbox + ADB bridge + RViz2 (via noVNC in browser)
+  #
+  # • RViz2:            http://localhost:6080/vnc.html
+  # • Raw VNC viewer:   localhost:5900  (no password)
+  slam:
+    build:
+      context: .
+      dockerfile: Dockerfile.slam
+    container_name: pudubot_slam
+    environment:
+      # Robot Wi-Fi IP — override via .env file or environment variable
+      - ROBOT_IP=${ROBOT_IP:-192.168.3.6}
+      - ROBOT_ADB_PORT=${ROBOT_ADB_PORT:-5555}
+      # noVNC virtual display resolution
+      - VNC_RESOLUTION=${VNC_RESOLUTION:-1280x800}
+    ports:
+      - "6080:6080"   # noVNC → http://localhost:6080/vnc.html
+      - "5900:5900"   # raw VNC (optional)
+    volumes:
+      # Persists saved SLAM maps to the local ./maps/ folder on Windows
+      - ./maps:/app/maps
+    stdin_open: true
+    tty: true
+    # Restart policy: on-failure so it won't loop if ADB can't connect
+    restart: "no"
+
+  # ── WASD Controller ─────────────────────────────────────────────────────────
+  # Static nginx site — open http://localhost:8080 in your browser.
+  # Enter the robot IP (192.168.3.6) and drive with W/A/S/D.
+  controller:
+    build:
+      context: .
+      dockerfile: Dockerfile.controller
+    container_name: pudubot_controller
+    ports:
+      - "8081:80"     # WASD UI → http://localhost:8081
+    restart: unless-stopped

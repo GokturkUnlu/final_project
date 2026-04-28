@@ -178,7 +178,20 @@ class Ld06Publisher(Node):
             frac = i / 11.0 if len(points) > 1 else 0.0
             ang = start_ang + frac * angle_span
             ang = ang % 360.0
-            key = int(ang * 10)  # store in 0.1° bins
+
+            # Convert LD06 clockwise angle to ROS counter-clockwise angle
+            ros_ang = 360.0 - ang
+            if ros_ang == 360.0:
+                ros_ang = 0.0
+
+            # ── Rear blind-zone filter ────────────────────────────────────────
+            # The LiDAR only covers the robot's front hemisphere.
+            # Readings from 90° to 270° see the robot's own chassis and would
+            # appear as a persistent wall arc in the SLAM map — discard them.
+            if 90.0 <= ros_ang <= 270.0:
+                continue
+
+            key = int(ros_ang * 10)  # store in 0.1° bins
             self._scan_ranges[key] = dist_mm / 1000.0  # mm → m
             self._scan_intens[key] = float(intensity)
 
