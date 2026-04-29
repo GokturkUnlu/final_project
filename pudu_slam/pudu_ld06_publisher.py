@@ -199,10 +199,10 @@ class Ld06Publisher(Node):
         if len(self._scan_ranges) < 100:
             return  # too few points for a valid scan
 
-        now = self.get_clock().now().to_msg()
-
+        now = self.get_clock().now()
+        
         msg = LaserScan()
-        msg.header.stamp = now
+        msg.header.stamp = now.to_msg()
         msg.header.frame_id = self.frame_id
         msg.angle_min    = 0.0
         msg.angle_max    = 2.0 * math.pi

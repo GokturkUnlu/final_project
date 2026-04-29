@@ -36,9 +36,6 @@ class WebSocketOdomNode(Node):
         self.last_y = 0.0
         self.last_theta = 0.0
         
-        # Publish exactly at 50Hz so slam_toolbox never starves
-        self.create_timer(0.02, self.publish_tf)
-        
         # Connect to WebSocket in a background thread
         self.ws_thread = threading.Thread(target=self.run_websocket, daemon=True)
         self.ws_thread.start()
@@ -73,14 +70,20 @@ class WebSocketOdomNode(Node):
                 
                 if "orientation" in pose:
                     # Some versions send radians natively in 'orientation'
-                    theta = float(pose["orientation"])
+                    raw_theta = float(pose["orientation"])
                 else:
                     # Others send degrees in 'angle'
-                    theta = math.radians(float(pose.get("angle", 0.0)))
+                    raw_theta = math.radians(float(pose.get("angle", 0.0)))
                 
-                self.last_x = x
-                self.last_y = y
-                self.last_theta = theta
+                # Apply 90-degree Coordinate Transformation
+                # Android UI Coords: X=Right, Y=Forward, Angle=0 is Right
+                # ROS Standard Coords: X=Forward, Y=Left, Angle=0 is Forward
+                self.last_x = y
+                self.last_y = -x
+                self.last_theta = raw_theta - (math.pi / 2.0)
+                
+                # Publish the TF immediately when fresh data arrives
+                self.publish_tf()
                 
         except json.JSONDecodeError:
             pass

@@ -24,10 +24,23 @@ let lastMapInfo = null;
 
 let currentLinearVel = 0.0;
 let currentAngularVel = 0.0;
+let idleTicks = 0;
+
+// Web Worker for unthrottled command loop
+let commandWorker = null;
+try {
+    commandWorker = new Worker('worker.js');
+    commandWorker.onmessage = () => {
+        if (!isConnected) return;
+        sendMotionCommand();
+    };
+} catch (e) {
+    console.warn("Web Worker failed, falling back to setInterval", e);
+}
 
 // Base velocities (before multiplier)
-const BASE_LINEAR_SPEED = 0.5;   // m/s
-const BASE_ANGULAR_SPEED = 60.0;  // deg/s
+const BASE_LINEAR_SPEED = 0.4;   // m/s
+const BASE_ANGULAR_SPEED = 0.8;  // rad/s (approx 45 deg/s)
 const ANGULAR_SPEED_RATIO = 0.5;   // ← tune this to change default angular sensitivity
 const COMMAND_INTERVAL_MS = 100;   // Send commands every 100ms
 
@@ -144,13 +157,20 @@ function disconnect() {
 
 function startCommandLoop() {
     stopCommandLoop();
-    commandInterval = setInterval(() => {
-        if (!isConnected) return;
-        sendMotionCommand();
-    }, COMMAND_INTERVAL_MS);
+    if (commandWorker) {
+        commandWorker.postMessage({ action: 'start', interval: COMMAND_INTERVAL_MS });
+    } else {
+        commandInterval = setInterval(() => {
+            if (!isConnected) return;
+            sendMotionCommand();
+        }, COMMAND_INTERVAL_MS);
+    }
 }
 
 function stopCommandLoop() {
+    if (commandWorker) {
+        commandWorker.postMessage({ action: 'stop' });
+    }
     if (commandInterval) {
         clearInterval(commandInterval);
         commandInterval = null;
@@ -184,11 +204,11 @@ function sendMotionCommand() {
     const desiredLinearVel = targetLinear * BASE_LINEAR_SPEED * speedMultiplier;
     const desiredAngularVel = targetAngular * BASE_ANGULAR_SPEED * ANGULAR_SPEED_RATIO * speedMultiplier;
 
-    // Step sizes are CONSTANT (based on BASE speed, NOT scaled by speedMultiplier).
-    // This ensures deceleration rate stays the same when you lower the speed slider.
-    const ACCEL_STEPS = 10;
-    const linearStep = BASE_LINEAR_SPEED / ACCEL_STEPS;          // fixed: ~0.05 m/s per tick
-    const angularStep = BASE_ANGULAR_SPEED / (ACCEL_STEPS / 2);    // fixed: ~12 deg/s per tick
+    // Fast software smoothing (300ms ramp) to prevent violent physical oscillation (caster walking)
+    // when spamming keys, but still feel extremely responsive and punchy.
+    const ACCEL_STEPS = 3;
+    const linearStep = BASE_LINEAR_SPEED / ACCEL_STEPS;
+    const angularStep = BASE_ANGULAR_SPEED / ACCEL_STEPS;
 
     // Approach desired linear
     if (Math.abs(desiredLinearVel - currentLinearVel) <= linearStep) {
@@ -213,8 +233,17 @@ function sendMotionCommand() {
     if (fullyIdle && pressedKeys.size === 0) {
         currentLinearVel = 0;
         currentAngularVel = 0;
+
+        // Active Heartbeat: send ping every 500ms when idle to detect silent connection drops
+        idleTicks++;
+        if (idleTicks >= 5) { // 5 ticks * 100ms = 500ms
+            idleTicks = 0;
+            sendCommand({ action: 'ping' });
+        }
         return;
     }
+
+    idleTicks = 0;
 
     sendCommand({
         action: 'move',

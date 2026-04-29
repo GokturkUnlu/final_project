@@ -8,6 +8,10 @@ import org.java_websocket.WebSocket
 import org.java_websocket.handshake.ClientHandshake
 import org.java_websocket.server.WebSocketServer
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * WebSocket server that runs on the PuduBot tablet.
@@ -35,6 +39,23 @@ class MotionWebSocketServer(
     }
 
     private val gson = Gson()
+
+    // ── Executor & Watchdog ──
+    private val motionExecutor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
+    private var watchdogFuture: ScheduledFuture<*>? = null
+    private val WATCHDOG_TIMEOUT_MS = 1000L
+
+    private fun resetWatchdog() {
+        watchdogFuture?.cancel(false)
+        watchdogFuture = motionExecutor.schedule({
+            Log.w(TAG, "WATCHDOG TRIGGERED! No commands received for ${WATCHDOG_TIMEOUT_MS}ms. Stopping robot.")
+            try {
+                motionManager?.goMotion(0.0, 0.0)
+            } catch (ex: Exception) {
+                Log.e(TAG, "Watchdog goMotion EXCEPTION", ex)
+            }
+        }, WATCHDOG_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    }
 
     // ── Cache: sent immediately to new clients so they don't miss the first emit ──
     @Volatile private var lastMapJson:  String? = null
@@ -94,25 +115,30 @@ class MotionWebSocketServer(
 
             when (cmd.action) {
                 "move" -> {
+                    resetWatchdog()
                     if (motionManager == null) {
                         Log.e(TAG, "motionManager is NULL! Cannot call goMotion.")
                         conn?.send("{\"type\":\"error\",\"msg\":\"motionManager is null\"}")
                     } else {
-                        try {
-                            Log.d(TAG, "Calling goMotion(${cmd.linear}, ${cmd.angular})")
-                            motionManager.goMotion(cmd.linear, cmd.angular)
-                            Log.d(TAG, "goMotion returned OK")
-                        } catch (ex: Exception) {
-                            Log.e(TAG, "goMotion EXCEPTION: ${ex.message}", ex)
-                            conn?.send("{\"type\":\"error\",\"msg\":\"goMotion: ${ex.message}\"}")
+                        motionExecutor.submit {
+                            try {
+                                Log.d(TAG, "Calling goMotion(${cmd.linear}, ${cmd.angular})")
+                                motionManager.goMotion(cmd.linear, cmd.angular)
+                            } catch (ex: Exception) {
+                                Log.e(TAG, "goMotion EXCEPTION: ${ex.message}", ex)
+                                conn?.send("{\"type\":\"error\",\"msg\":\"goMotion: ${ex.message}\"}")
+                            }
                         }
                     }
                     val ack = AckResponse(action = "move", linear = cmd.linear, angular = cmd.angular)
                     conn?.send(gson.toJson(ack))
                 }
                 "stop" -> {
-                    Log.d(TAG, "Calling goMotion(0.0, 0.0) for STOP")
-                    motionManager?.goMotion(0.0, 0.0)
+                    watchdogFuture?.cancel(false)
+                    motionExecutor.submit {
+                        Log.d(TAG, "Calling goMotion(0.0, 0.0) for STOP")
+                        motionManager?.goMotion(0.0, 0.0)
+                    }
                     val ack = AckResponse(action = "stop")
                     conn?.send(gson.toJson(ack))
                 }

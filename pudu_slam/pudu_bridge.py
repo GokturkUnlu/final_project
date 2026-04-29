@@ -125,6 +125,11 @@ def bridge(adb_serial, remote_port, link_path, baud=230400):
     port_tag = os.path.basename(remote_port)          # e.g. "ttyACM1"
     proxy_remote = f"/data/local/tmp/pudu_serial_proxy_{port_tag}"
     print(f"📦 Uploading native C proxy as {proxy_remote} ...")
+    
+    # Kill any existing zombie processes holding the serial port open
+    subprocess.run(["adb", "-s", adb_serial, "shell", f"pkill -f {proxy_remote}"], capture_output=True)
+    time.sleep(0.5)
+    
     subprocess.run(["adb", "-s", adb_serial, "push", proxy_local, proxy_remote], capture_output=True)
     subprocess.run(["adb", "-s", adb_serial, "shell", f"chmod +x {proxy_remote}"], capture_output=True)
 
@@ -159,14 +164,18 @@ def bridge(adb_serial, remote_port, link_path, baud=230400):
 
             # Data from local PTY → Android device (TX)
             if master_fd in readable:
-                data = os.read(master_fd, 4096)
-                if data:
-                    try:
-                        proc.stdin.write(data)
-                        proc.stdin.flush()
-                        bytes_tx += len(data)
-                    except BrokenPipeError:
-                        break
+                try:
+                    data = os.read(master_fd, 4096)
+                    if data:
+                        try:
+                            proc.stdin.write(data)
+                            proc.stdin.flush()
+                            bytes_tx += len(data)
+                        except BrokenPipeError:
+                            break
+                except OSError:
+                    # Linux raises EIO on master when the last slave is closed. Ignore it.
+                    pass
 
             # Data from Android device → local PTY (RX)
             if proc.stdout in readable:
